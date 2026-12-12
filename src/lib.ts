@@ -1,3 +1,4 @@
+import { getTheme } from './theme'
 import { createClient } from '@supabase/supabase-js'
 
 // The publishable key is safe to ship in the browser (access is controlled by RLS).
@@ -326,12 +327,14 @@ export function rankOf(v: number | null | undefined, all: number[]): number | nu
 
 /** Soft pastel wash: green (low) → neutral cream (middle) → pink-red (high). Only a tint, to stay on theme. */
 export function tint(r: number | null): { bg: string; fg: string } {
-  if (r == null) return { bg: '#faf8f5', fg: '#1f1a17' }
+  const dark = getTheme() === 'dark' // 🌙 navy versions of the same green → neutral → red scale
+  if (r == null) return dark ? { bg: '#1e2c4e', fg: '#f3ead8' } : { bg: '#faf8f5', fg: '#1f1a17' }
   const lerp = (a: number, b: number, t: number) => Math.round(a + (b - a) * t)
-  const lo = [226, 244, 233], mid = [250, 247, 241], hi = [253, 228, 230] // #e2f4e9 · #faf7f1 · #fde4e6
+  const lo = dark ? [22, 70, 62] : [226, 244, 233], mid = dark ? [30, 44, 78] : [250, 247, 241], hi = dark ? [92, 34, 58] : [253, 228, 230] // #e2f4e9 · #faf7f1 · #fde4e6
   const [a, b, t] = r < 0.5 ? [lo, mid, r / 0.5] : [mid, hi, (r - 0.5) / 0.5]
   const c = a.map((x, i) => lerp(x, b[i], t))
-  return { bg: `rgb(${c.join(',')})`, fg: r < 0.34 ? '#1f6b45' : r > 0.66 ? '#9f1d2c' : '#1f1a17' }
+  const fg = dark ? (r < 0.34 ? '#8ee6b4' : r > 0.66 ? '#ffa3ae' : '#f3ead8') : (r < 0.34 ? '#1f6b45' : r > 0.66 ? '#9f1d2c' : '#1f1a17')
+  return { bg: `rgb(${c.join(',')})`, fg }
 }
 
 /** Things to do are either 🎢 activities or 🛍 shopping (separate sub-tabs under "Do"). */
@@ -442,7 +445,11 @@ export const withEstimates = (p: Place, e: Estimates): Place => ({
   wait_minutes: p.wait_minutes ?? e.wait[p.kind],
   visit_minutes: p.visit_minutes ?? e.visit[p.kind],
 })
-export const YELLOW = { bg: '#fdf4c8', fg: '#7a5b00' }
+/** ✨ generated-value yellow (gold on navy in dark mode). */
+export const YELLOW = {
+  get bg() { return getTheme() === 'dark' ? '#4b4430' : '#fdf4c8' },
+  get fg() { return getTheme() === 'dark' ? '#f6d77a' : '#7a5b00' },
+}
 
 /**
  * Fill a saved place from a look-up. RULE: a field may only be written if it is blank OR was itself generated (✨).

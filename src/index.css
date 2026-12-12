@@ -358,3 +358,15 @@ img.jf-emoji { display: inline-block; width: 1.2em; height: 1.2em; vertical-alig
 [data-theme='dark'] .font-display { color: #f3ead8; }
 [data-theme='dark'] ::placeholder { color: #7f88a3; }
 [data-theme='dark'] select option { background: #182647; color: #f3ead8; }
+/* Fuji backdrop (Art.tsx reads these) */
+[data-theme='dark'] { --fj-sky: #1c2b52; --fj-mtn1: #2f4377; --fj-mtn2: #22335d; --fj-snow: #f3ead8; --fj-sun: #d7263d;
+  --fj-hill: #3a5088; --fj-sea: #1b2a4d; --fj-wave: #c9a54c; }
+/* hard-coded washi panels (map frame, banzuke, ✨ highlights) */
+[data-theme='dark'] .bg-\[\#fbf3e6\], [data-theme='dark'] .bg-\[\#fdf6ee\], [data-theme='dark'] .bg-\[\#fff4f1\], [data-theme='dark'] .bg-\[\#fbe3e7\] { background-color: #182647; }
+[data-theme='dark'] .bg-\[\#fdf4c8\] { background-color: color-mix(in oklab, #c9a54c 28%, #182647); }
+[data-theme='dark'] .bg-\[\#d8f3dc\] { background-color: color-mix(in oklab, #10b981 26%, #182647); }
+[data-theme='dark'] .bg-\[\#d65a6f\] { background-color: #d7263d; }
+[data-theme='dark'] .border-\[\#d65a6f\] { border-color: #c9a54c; }
+[data-theme='dark'] .text-\[\#7a3346\] { color: #f3b8c2; }
+[data-theme='dark'] .text-\[\#5b6ea6\] { color: #c9a54c; }
+[data-theme='dark'] .ema .text-\[\#7a3346\] { color: #7a3346; }
