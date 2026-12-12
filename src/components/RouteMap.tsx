@@ -6,7 +6,7 @@ import { HOTELS, isStoragePhoto, km, safeUrl, type HotelId, type Place } from '.
 import { STATIONS } from '../stations'
 import { MOSQUES } from '../mosques'
 import { directionsUrl, foodNear, type Timeline } from '../itinerary'
-import { pastelize } from '../mapStyle'
+import { pastelize, followTheme } from '../mapStyle'
 import { dayLabel } from './TripPlan'
 import { clock, legText } from './DayBuilder'
 
@@ -46,11 +46,13 @@ export default function RouteMap({ date, hotelId, tl, places, photoUrls, onClose
     let map: maplibregl.Map | null = null
     let cancelled = false
     let stopResize = () => {}
+    let unTheme = () => {}
     const pts = [{ lat: hotel.lat, lng: hotel.lng }, ...stops.map((s) => ({ lat: s.p.lat!, lng: s.p.lng! }))]
     const near = (q: { lat: number; lng: number }, r: number) => pts.some((p) => km(p, q) <= r)
     fetch(STYLE_URL).then((r) => r.json()).then((style: StyleSpecification) => {
       if (cancelled || !box.current) return
       map = new maplibregl.Map({ container: box.current, style: pastelize(style), center: [hotel.lng, hotel.lat], zoom: 12, attributionControl: false })
+      unTheme = followTheme(map)
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
       const m = map
       const add = (el: HTMLElement, lat: number, lng: number, pin: Pin) => {
@@ -126,7 +128,7 @@ export default function RouteMap({ date, hotelId, tl, places, photoUrls, onClose
         m.addLayer({ id: 'road', type: 'line', source: 'route', filter: ['in', ['get', 'kind'], ['literal', ['road', 'straight']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c8102e', 'line-width': 4, 'line-opacity': 0.85 } }, before)
       })
     })
-    return () => { cancelled = true; stopResize(); map?.remove() }
+    return () => { cancelled = true; stopResize(); unTheme(); map?.remove() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stops])
 

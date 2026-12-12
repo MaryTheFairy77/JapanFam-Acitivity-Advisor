@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl, { type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { STYLE_URL, pastelize } from '../mapStyle'
+import { STYLE_URL, pastelize, followTheme } from '../mapStyle'
 import { HOTELS, HOTEL_IDS, REGIONS, type HotelId, type Place, type Region } from '../lib'
 
 /**
@@ -14,6 +14,7 @@ export default function MiniMap({ places, region, hotel }: { places: Place[]; re
   useEffect(() => {
     let cancelled = false
     let map: maplibregl.Map | null = null
+    let unTheme = () => {}
     fetch(STYLE_URL).then((r) => r.json()).then((style: StyleSpecification) => {
       if (cancelled || !box.current) return
       const h = HOTELS[hotel], r = REGIONS[region]
@@ -21,6 +22,7 @@ export default function MiniMap({ places, region, hotel }: { places: Place[]; re
         container: box.current, style: pastelize(style), interactive: false, attributionControl: false,
         center: [h.lng, h.lat], zoom: r.zoom + 0.6,
       })
+      unTheme = followTheme(map)
       map.on('load', () => {
         const dots = places.filter((p) => p.lat != null && p.lng != null).map((p) => ({
           type: 'Feature' as const, properties: { c: p.kind === 'restaurant' ? '#f59e0b' : '#5b6ea6' },
@@ -33,7 +35,7 @@ export default function MiniMap({ places, region, hotel }: { places: Place[]; re
         map!.addLayer({ id: 'hotels', type: 'circle', source: 'hotels', paint: { 'circle-radius': 10, 'circle-color': '#d65a6f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } })
       })
     }).catch(() => setFailed(true))
-    return () => { cancelled = true; map?.remove() }
+    return () => { cancelled = true; unTheme(); map?.remove() }
   }, [places, region, hotel])
   return failed ? <div className="flex h-full w-full items-center justify-center bg-[#fbf3e6] text-6xl">🗾</div> : <div ref={box} className="h-full w-full" aria-hidden />
 }

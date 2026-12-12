@@ -6,7 +6,7 @@ import { STATIONS } from '../stations'
 import { MOSQUES, mosqueLink, mosquesNear, type Mosque } from '../mosques'
 import maplibregl, { type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { STYLE_URL, pastelize } from '../mapStyle'
+import { STYLE_URL, pastelize, followTheme } from '../mapStyle'
 import { setEmoji } from '../emoji/emoji'
 import { dropIn } from '../motion'
 import { CATEGORIES, catOf, HOTELS, HOTEL_IDS, REGIONS, estimateTravel, fmtMin, fmtYen, km, nearestHotel, isStoragePhoto, regionOf, safeUrl, type HotelId, type Member, type Place, type Region } from '../lib'
@@ -186,6 +186,7 @@ export default function MapView({ places, voteCount, photoUrls, onOpen, onHotel,
   // create the map once
   useEffect(() => {
     let cancelled = false
+    let unTheme = () => {}
     const start = REGIONS[view === 'all' ? 'kanto' : view]
     fetch(STYLE_URL).then((r) => r.json()).then((style: StyleSpecification) => {
       if (cancelled || !box.current) return
@@ -201,8 +202,9 @@ export default function MapView({ places, voteCount, photoUrls, onOpen, onHotel,
         setReady(true)
       })
       map.current = m
+      unTheme = followTheme(m)
     }).catch(() => setFailed(true))
-    return () => { cancelled = true; map.current?.remove(); map.current = null }
+    return () => { cancelled = true; unTheme(); map.current?.remove(); map.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

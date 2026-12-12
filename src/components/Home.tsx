@@ -18,7 +18,8 @@ const TripPlan = lazy(() => import('./TripPlan'))
 import { ProfileSheet } from './Sheets'
 import { FujiScene, WaveBand } from './Art'
 import { getPrefs, onPrefs, setPrefs } from '../sound'
-import { ChevronLeft, ChevronRight, Download, EyeOff, LayoutGrid, List, LogOut, Music2, Search, WifiOff, SlidersHorizontal, UserRound, VolumeX, X } from 'lucide-react'
+import { getTheme, onTheme, setTheme } from '../theme'
+import { ChevronLeft, ChevronRight, Download, EyeOff, LayoutGrid, List, LogOut, Moon, Music2, Search, Sun, WifiOff, SlidersHorizontal, UserRound, VolumeX, X } from 'lucide-react'
 
 /**
  * Navigation (Phase 2, 20 Nov 2026, Maryam picked "H1"): 🏠 Home is the centre with 4 big doors.
@@ -75,6 +76,7 @@ export default function Home({ me, data, onLogout }: {
   const distTo = (p: Place) => (myPos && p.lat != null && p.lng != null ? km(myPos, { lat: p.lat, lng: p.lng }) : null)
   const [profileOpen, setProfileOpen] = useState(false)
   const [music, setMusic] = useState(getPrefs().ambience)
+  const [dark, setDark] = useState(getTheme() === 'dark')
   const [offlineTip, setOfflineTip] = useState(false)
   const [quickAdd, setQuickAdd] = useState(false)
   const [deleting, setDeleting] = useState<Place | null>(null)
@@ -86,6 +88,7 @@ export default function Home({ me, data, onLogout }: {
   const canDelete = (p: Place) => !kidMode && p.created_by != null && p.created_by === me.id
   const canEdit = (p: Place) => !kidMode && (me.is_admin || (p.created_by != null && (p.created_by === me.id || (p.co_owners ?? []).includes(me.id))))
   useEffect(() => onPrefs(() => setMusic(getPrefs().ambience)), [])
+  useEffect(() => onTheme(() => setDark(getTheme() === 'dark')), [])
 
   const voteCount = useMemo(() => {
     const c: Record<string, number> = {}
@@ -420,6 +423,10 @@ export default function Home({ me, data, onLogout }: {
               <button data-sound="none" onClick={() => setPrefs({ ambience: !music })} aria-pressed={music} className="flex min-h-[60px] w-full items-center gap-3 border-b border-stone-100 px-4 text-left">
                 {music ? <Music2 className="h-5 w-5 text-torii" /> : <VolumeX className="h-5 w-5 text-stone-500" />}<span className="flex-1 font-medium">Background music</span>
                 <span className={`relative h-7 w-12 rounded-full transition ${music ? 'bg-iris' : 'bg-stone-300'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${music ? 'left-[22px]' : 'left-0.5'}`} /></span>
+              </button>
+              <button data-sound="tab" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-pressed={dark} className="flex min-h-[60px] w-full items-center gap-3 border-b border-stone-100 px-4 text-left">
+                {dark ? <Moon className="h-5 w-5 text-iris" /> : <Sun className="h-5 w-5 text-torii" />}<span className="flex-1 font-medium">Dark mode<span className="block text-xs font-normal text-stone-500">{dark ? 'Navy, gold & red' : 'Light washi & rose'}</span></span>
+                <span className={`relative h-7 w-12 rounded-full transition ${dark ? 'bg-iris' : 'bg-stone-300'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${dark ? 'left-[22px]' : 'left-0.5'}`} /></span>
               </button>
               <button onClick={() => { setMenuOpen(false); onLogout() }} className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
                 <LogOut className="h-5 w-5 text-stone-500" /><span className="flex-1 font-medium">Switch person</span>

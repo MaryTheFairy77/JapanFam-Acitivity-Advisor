@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { installClickSounds } from './sound'
+import { installTheme } from './theme'
 // After a deploy, an old page can ask for a code file that no longer exists → reload once to get the new version.
 window.addEventListener('vite:preloadError', (e) => {
   if (sessionStorage.getItem('jf-chunk-reload')) return
@@ -10,6 +11,7 @@ window.addEventListener('vite:preloadError', (e) => {
 })
 window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('jf-chunk-reload'), 10000))
 
+installTheme()
 installClickSounds()
 
 // 20 Nov: the old 'photos' cache could keep a failed photo for 45 days. Photos now live in photos-own / photos-web.

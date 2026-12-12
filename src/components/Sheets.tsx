@@ -4,6 +4,7 @@ import { Avatar } from './Face'
 import { EMOJIS, GROUPS, PASTELS, avatarBg, LIMITS, autoFillPlace, displayName, getPlannerCode, lookupPlace, resolveMapsLink, setPlannerCode, supabase, HOTELS, type Group, type Member, type Place } from '../lib'
 import Privacy from './Privacy'
 import { TRACKS, getPrefs, setPrefs, type Track } from '../sound'
+import { getTheme, setTheme } from '../theme'
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -156,6 +157,7 @@ function AddMember({ onAdded }: { onAdded: () => void }) {
 
 function SoundSettings() {
   const [p, setP] = useState(getPrefs())
+  const [dark, setDark] = useState(getTheme() === 'dark')
   const toggle = (k: 'clicks' | 'ambience') => { setPrefs({ [k]: !p[k] }); setP(getPrefs()) }
   const row = (k: 'clicks' | 'ambience', label: string, hint: string) => (
     <label className="flex items-center justify-between gap-3 py-2">
@@ -175,6 +177,10 @@ function SoundSettings() {
           </button>
         ))}
       </div>
+      <label className="flex items-center justify-between gap-3 border-t border-stone-100 py-2">
+        <span><span className="block text-sm font-medium">🌙 Dark mode</span><span className="block text-xs text-stone-500">Navy, gold &amp; red, like the Japan Fam card</span></span>
+        <input type="checkbox" data-sound="tab" checked={dark} onChange={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }} className="h-5 w-5 accent-torii" />
+      </label>
     </div>
   )
 }
