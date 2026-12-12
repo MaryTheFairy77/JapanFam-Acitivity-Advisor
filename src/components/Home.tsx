@@ -18,7 +18,7 @@ const TripPlan = lazy(() => import('./TripPlan'))
 import { ProfileSheet } from './Sheets'
 import { FujiScene, WaveBand } from './Art'
 import { getPrefs, onPrefs, setPrefs } from '../sound'
-import { getTheme, onTheme, setTheme } from '../theme'
+import { getTheme, getThemeChoice, onTheme, setTheme } from '../theme'
 import { ChevronLeft, ChevronRight, Download, EyeOff, LayoutGrid, List, LogOut, Moon, Music2, Search, Sun, WifiOff, SlidersHorizontal, UserRound, VolumeX, X } from 'lucide-react'
 
 /**
@@ -425,7 +425,7 @@ export default function Home({ me, data, onLogout }: {
                 <span className={`relative h-7 w-12 rounded-full transition ${music ? 'bg-iris' : 'bg-stone-300'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${music ? 'left-[22px]' : 'left-0.5'}`} /></span>
               </button>
               <button data-sound="tab" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-pressed={dark} className="flex min-h-[60px] w-full items-center gap-3 border-b border-stone-100 px-4 text-left">
-                {dark ? <Moon className="h-5 w-5 text-iris" /> : <Sun className="h-5 w-5 text-torii" />}<span className="flex-1 font-medium">Dark mode<span className="block text-xs font-normal text-stone-500">{dark ? 'Navy, gold & red' : 'Light washi & rose'}</span></span>
+                {dark ? <Moon className="h-5 w-5 text-iris" /> : <Sun className="h-5 w-5 text-torii" />}<span className="flex-1 font-medium">Dark mode<span className="block text-xs font-normal text-stone-500">{getThemeChoice() === 'auto' ? `Auto · following your phone (${dark ? 'dark' : 'light'})` : dark ? 'Navy, gold & red · tap for light' : 'Light washi & rose · tap for dark'}</span></span>
                 <span className={`relative h-7 w-12 rounded-full transition ${dark ? 'bg-iris' : 'bg-stone-300'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${dark ? 'left-[22px]' : 'left-0.5'}`} /></span>
               </button>
               <button onClick={() => { setMenuOpen(false); onLogout() }} className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left">

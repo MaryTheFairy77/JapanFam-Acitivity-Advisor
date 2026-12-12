@@ -4,7 +4,7 @@ import { Avatar } from './Face'
 import { EMOJIS, GROUPS, PASTELS, avatarBg, LIMITS, autoFillPlace, displayName, getPlannerCode, lookupPlace, resolveMapsLink, setPlannerCode, supabase, HOTELS, type Group, type Member, type Place } from '../lib'
 import Privacy from './Privacy'
 import { TRACKS, getPrefs, setPrefs, type Track } from '../sound'
-import { getTheme, setTheme } from '../theme'
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../theme'
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -157,7 +157,7 @@ function AddMember({ onAdded }: { onAdded: () => void }) {
 
 function SoundSettings() {
   const [p, setP] = useState(getPrefs())
-  const [dark, setDark] = useState(getTheme() === 'dark')
+  const [look, setLook] = useState<ThemeChoice>(getThemeChoice())
   const toggle = (k: 'clicks' | 'ambience') => { setPrefs({ [k]: !p[k] }); setP(getPrefs()) }
   const row = (k: 'clicks' | 'ambience', label: string, hint: string) => (
     <label className="flex items-center justify-between gap-3 py-2">
@@ -177,10 +177,18 @@ function SoundSettings() {
           </button>
         ))}
       </div>
-      <label className="flex items-center justify-between gap-3 border-t border-stone-100 py-2">
-        <span><span className="block text-sm font-medium">🌙 Dark mode</span><span className="block text-xs text-stone-500">Navy, gold &amp; red, like the Japan Fam card</span></span>
-        <input type="checkbox" data-sound="tab" checked={dark} onChange={() => { setTheme(dark ? 'light' : 'dark'); setDark(!dark) }} className="h-5 w-5 accent-torii" />
-      </label>
+      <div className="border-t border-stone-100 py-2">
+        <span className="block text-sm font-medium">🌙 Light or dark</span>
+        <span className="block text-xs text-stone-500">Auto follows your phone's setting. Dark is navy, gold &amp; red, like the Japan Fam card.</span>
+        <div className="mt-2 flex gap-1.5">
+          {([['auto', '📱 Auto'], ['light', '☀️ Light'], ['dark', '🌙 Dark']] as const).map(([k, label]) => (
+            <button key={k} data-sound="tab" aria-pressed={look === k} onClick={() => { setThemeChoice(k); setLook(k) }}
+              className={`flex-1 rounded-xl border px-2 py-2 text-xs ${look === k ? 'border-torii bg-torii/10 font-semibold' : 'border-stone-200 bg-white'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
