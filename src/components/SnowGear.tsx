@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react'
 import { displayName, isKid, supabase, type Member } from '../lib'
-import { GALA_URL, PRICE, SIZES, blankGear, cost, describe, yen, type Activity, type SnowGear } from '../snowgear'
+import { GALA_URL, PRICE, SIZES, answered, blankGear, cost, describe, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
 import { Avatar } from './Face'
 
 /** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
@@ -21,9 +21,11 @@ function useSnowGear() {
 export function SnowGearCard({ me, members }: { me: Member; members: Member[] }) {
   const { rows, loaded, refresh } = useSnowGear()
   const [open, setOpen] = useState(false)
-  const decided = rows.filter((r) => r.activity !== 'undecided').length
+  const decided = rows.filter(answered).length
   const mine = rows.find((r) => r.member_id === me.id)
-  const sub = !loaded ? 'GALA Yuzawa rental' : mine && mine.activity !== 'undecided' ? `You're down · ${decided} of ${members.length} have answered` : `Tell us what you want · ${decided} of ${members.length} have answered`
+  const running = members.reduce((s, m) => s + cost(rows.find((r) => r.member_id === m.id) ?? blankGear(m.id), isKid(m)), 0)
+  const owed = kidsOf(me, members).filter((k) => !answered(rows.find((r) => r.member_id === k.id)))
+  const sub = !loaded ? 'GALA Yuzawa rental' : `${answered(mine) ? "You're down" : 'Tell us what you want'} · ${decided} of ${members.length} answered · ${yen(running)} so far`
   return (
     <>
       <button data-sound="tab" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-[22px] border-2 border-[#1f3a6d]/70 bg-white/90 p-3 text-left shadow-sm active:scale-[.99]">
@@ -31,6 +33,7 @@ export function SnowGearCard({ me, members }: { me: Member; members: Member[] })
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Snow gear rental</span>
           <span className="block text-xs text-stone-500">{sub}</span>
+          {loaded && owed.length > 0 && <span className="block text-xs font-semibold text-red-600">Still needed for {owed.map(displayName).join(', ')}</span>}
         </span>
         <ChevronRight className="h-5 w-5 text-stone-400" />
       </button>
@@ -45,6 +48,8 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
   const [view, setView] = useState<'mine' | 'all'>('mine')
   const [who, setWho] = useState(me.id)
   const person = members.find((m) => m.id === who) ?? me
+  const myKids = useMemo(() => kidsOf(me, members), [me, members])
+  const owedKids = myKids.filter((k) => !answered(rows.find((r) => r.member_id === k.id)))
   const forOthers = person.id !== me.id
   const canEdit = !isKid(me) || !forOthers
   const [g, setG] = useState<SnowGear>(() => rows.find((r) => r.member_id === who) ?? blankGear(who))
@@ -114,10 +119,20 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
               <span className="mt-1 flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3">
                 <Avatar m={person} className="h-8 w-8 text-lg" />
                 <select value={who} onChange={(e) => setWho(e.target.value)} className="h-12 min-w-0 flex-1 bg-transparent">
-                  {[me, ...members.filter((m) => m.id !== me.id)].map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? 'Me · ' : ''}{displayName(m)}</option>)}
+                  <option value={me.id}>Me · {displayName(me)}</option>
+                  {myKids.length > 0 && <optgroup label="My kids">{myKids.map((m) => <option key={m.id} value={m.id}>{displayName(m)}{answered(rows.find((r) => r.member_id === m.id)) ? ' ✓' : ' ✗'}</option>)}</optgroup>}
+                  <optgroup label="Everyone else">{members.filter((m) => m.id !== me.id && !myKids.includes(m)).map((m) => <option key={m.id} value={m.id}>{displayName(m)}</option>)}</optgroup>
                 </select>
               </span>
             </label>
+            {owedKids.length > 0 && (
+              <div className="rounded-xl bg-red-50 p-3">
+                <p className="text-sm font-medium text-red-700">Still to answer for your kids:</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {owedKids.map((k) => <button key={k.id} type="button" onClick={() => setWho(k.id)} className={`flex min-h-[44px] items-center gap-2 rounded-full border px-3 text-sm font-medium ${who === k.id ? 'border-red-500 bg-red-500 text-white' : 'border-red-300 bg-white text-red-700'}`}><Avatar m={k} className="h-6 w-6 text-sm" />{displayName(k)}</button>)}
+                </div>
+              </div>
+            )}
             {!canEdit && <p className="rounded-xl bg-amber-50 p-3 text-sm">You can only change your own gear. Ask a grown-up to fill in for others.</p>}
 
             <div>
@@ -175,15 +190,15 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (1 day each, pick-up box not included)</p>
-            <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => x.r && x.r.activity !== 'undecided').length} answered</span> · <span className="text-red-600">✗ {all.filter((x) => !x.r || x.r.activity === 'undecided').length} still to answer</span></p>
+            <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Running total: <b className="text-base">{yen(grand)}</b> · {renting.length} renting, 1 day each<span className="block text-xs text-stone-500">Pick-up box (¥1,000 each) not included. Goes up as people answer.</span></p>
+            <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => answered(x.r)).length} answered</span> · <span className="text-red-600">✗ {all.filter((x) => !answered(x.r)).length} still to answer</span></p>
             <ul className="overflow-hidden rounded-2xl bg-white">
-              {all.map(({ m, r }) => { const done = !!r && r.activity !== 'undecided'; return (
+              {all.map(({ m, r }) => { const done = answered(r); const who2 = guardiansOf(m, members).map(displayName); return (
                 <li key={m.id} className={`flex gap-3 border-b border-stone-100 border-l-4 px-3 py-3 last:border-b-0 ${done ? 'border-l-emerald-500 bg-emerald-50/60' : 'border-l-red-500 bg-red-50/70'}`}>
                   <Avatar m={m} className="h-9 w-9 shrink-0 text-xl" />
                   <span className="min-w-0 flex-1">
                     <span className={`block font-medium ${done ? 'text-emerald-800' : 'text-red-700'}`}>{done ? '✓ ' : '✗ '}{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
-                    <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-600'}`}>{done ? describe(r!) : 'Not answered yet'}</span>
+                    <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-600'}`}>{done ? describe(r!) : `Not answered yet${who2.length ? ' · ' + who2.join(' or ') + ' to fill in' : ''}`}</span>
                   </span>
                   <button onClick={() => { setWho(m.id); setView('mine') }} className="self-start text-xs font-medium text-iris">Edit</button>
                 </li>

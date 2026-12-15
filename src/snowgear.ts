@@ -50,3 +50,10 @@ export function describe(g: SnowGear): string {
   const sz = [g.height_cm && `${g.height_cm} cm tall`, g.boot_cm && `boots ${g.boot_cm} cm`, g.length_cm && `${main} ${g.length_cm} cm`, g.wear_size && `wear ${g.wear_size}`].filter(Boolean)
   return `${parts.join(', ')} · 1 day${sz.length ? ' · ' + sz.join(', ') : ''}${g.notes ? ' · "' + g.notes + '"' : ''}`
 }
+
+/** Who answers for whom (first names, lower case). Anyone grown-up can still edit anyone's row; this just points the right parent at the right kid. */
+export const GUARDIANS: Record<string, string[]> = { yahya: ['latiefa'], yusra: ['latiefa'], ziya: ['khadeeja', 'imraan'], burooj: ['naasir', 'yumna'] }
+const first = (m: { name: string }) => m.name.trim().split(/\s+/)[0].toLowerCase()
+export const guardiansOf = <M extends { name: string }>(kid: M, members: M[]): M[] => members.filter((x) => (GUARDIANS[first(kid)] ?? []).includes(first(x)))
+export const kidsOf = <M extends { name: string }>(parent: M, members: M[]): M[] => members.filter((k) => (GUARDIANS[first(k)] ?? []).includes(first(parent)))
+export const answered = (r: SnowGear | null | undefined): boolean => !!r && r.activity !== 'undecided'
