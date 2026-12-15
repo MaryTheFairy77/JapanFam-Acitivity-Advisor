@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Copy, ExternalLink, Info, X } from 'lucide-react'
+import { ChevronRight, Copy, Download, ExternalLink, Info, X } from 'lucide-react'
 import { useYenRate } from '../tools'
-import { displayName, isKid, supabase, type Member } from '../lib'
-import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
+import { displayName, downloadCsv, isKid, supabase, type Member } from '../lib'
+import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, exportRows, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
 import { Avatar } from './Face'
 
 /** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
@@ -231,7 +231,11 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                 </li>
               ) })}
             </ul>
-            <button onClick={copy} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white font-semibold"><Copy className="h-4 w-4" /> Copy order summary</button>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={copy} className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold"><Copy className="h-4 w-4" /> Copy summary</button>
+              <button onClick={() => { downloadCsv(`snow-gear-order-${new Date().toISOString().slice(0, 10)}.csv`, exportRows(members, rows)); setMsg('Table downloaded ✓') }}
+                className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-white text-sm font-semibold"><Download className="h-4 w-4" /> Export table (CSV)</button>
+            </div>
             {msg && <p className="text-center text-sm text-stone-600" role="status">{msg}</p>}
           </div>
         )}

@@ -65,3 +65,48 @@ export const PRICE_LIST: { group: string; rows: [string, number, number | null][
   { group: 'Extras', rows: [['Skip-the-queue pick-up box (per person)', 1000, null], ['Switch ski ↔ snowboard (once)', 1000, null]] },
   { group: 'Buy there (not rented)', rows: [['Gloves', 1500, null], ['Beanie', 1500, null], ['Neck tube', 2500, null]] },
 ]
+
+/** Rows for the CSV the family sends to whoever books: one row per person, then a totals row. Text cells that look like formulas get a leading apostrophe. */
+export function exportRows<M extends { id: string; name: string; nickname: string | null; grp: string }>(members: M[], rows: SnowGear[]): Record<string, unknown>[] {
+  const safe = (t: string | null) => (t && /^[=+\-@\t\r]/.test(t) ? "'" + t : t ?? '')
+  const yn = (b: boolean) => (b ? 'Yes' : 'No')
+  let total = 0, renting = 0
+  const out = members.map((m) => {
+    const r = rows.find((x) => x.member_id === m.id)
+    const child = m.grp === 'kid'
+    const go = !!r && (r.activity === 'ski' || r.activity === 'snowboard')
+    const price = go ? cost(r!, child) : 0
+    if (go) { total += price; renting++ }
+    const set = go && r!.mode === 'set'
+    const sep = go && r!.mode === 'separate'
+    const main = r?.activity === 'ski' ? 'Skis' : 'Snowboard'
+    return {
+      'Name': m.nickname?.trim() || m.name,
+      'Age group': child ? 'Child (elementary & under)' : 'Adult / middle school+',
+      'Status': go ? 'Renting' : r?.activity === 'none' ? 'Not renting' : 'Not answered',
+      'Ski or snowboard': go ? (r!.activity === 'ski' ? 'Ski' : 'Snowboard') : '',
+      'Set or separate': go ? (set ? 'Set' : 'Separate items') : '',
+      [`Skis / board`]: go ? yn(set || (sep && r!.items.includes('main'))) : '',
+      'Boots': go ? yn(set || (sep && r!.items.includes('boots'))) : '',
+      'Jacket + pants': go ? yn(r!.wear) : '',
+      'Goggles': go ? yn(r!.goggles) : '',
+      'Helmet': go ? yn(r!.helmet) : '',
+      'Height (cm)': go ? r!.height_cm ?? '' : '',
+      'Boot size (cm)': go ? r!.boot_cm ?? '' : '',
+      [`${main} length (cm)`]: go ? r!.length_cm ?? '' : '',
+      'Clothing size': go ? r!.wear_size ?? '' : '',
+      'Notes': go || r ? safe(r?.notes ?? null) : '',
+      'Days': go ? 1 : '',
+      'Est. price (¥)': go ? price : '',
+    }
+  })
+  // two different length headers (Ski / Snowboard) would make ragged columns: normalise to one header
+  const norm = out.map((o) => {
+    const e: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(o)) e[/ length \(cm\)$/.test(k) ? 'Ski / board length (cm)' : k] = v
+    return e
+  })
+  const blank: Record<string, unknown> = Object.fromEntries(Object.keys(norm[0] ?? {}).map((k) => [k, '']))
+  norm.push({ ...blank, 'Name': 'TOTAL', 'Status': `${renting} renting`, 'Est. price (¥)': total })
+  return norm
+}
