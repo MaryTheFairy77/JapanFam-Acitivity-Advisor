@@ -57,3 +57,11 @@ const first = (m: { name: string }) => m.name.trim().split(/\s+/)[0].toLowerCase
 export const guardiansOf = <M extends { name: string }>(kid: M, members: M[]): M[] => members.filter((x) => (GUARDIANS[first(kid)] ?? []).includes(first(x)))
 export const kidsOf = <M extends { name: string }>(parent: M, members: M[]): M[] => members.filter((k) => (GUARDIANS[first(k)] ?? []).includes(first(parent)))
 export const answered = (r: SnowGear | null | undefined): boolean => !!r && r.activity !== 'undecided'
+
+/** Price list for the ℹ️ panel (¥ per day, 2026-27): [label, adult, child|null (same for everyone)] */
+export const PRICE_LIST: { group: string; rows: [string, number, number | null][] }[] = [
+  { group: 'Sets', rows: [['Snowboard set (board + boots)', 6500, 4000], ['Ski set (skis + boots + poles)', 6500, 4000], ['Wear set (jacket + pants)', 5500, 3000]] },
+  { group: 'Single items', rows: [['Skis / ski boots', 4000, 2500], ['Snowboard / snowboard boots', 4000, 2500], ['Goggles', 1800, null], ['Helmet', 2300, null], ['Snow boots', 1800, null], ['Sled', 2500, null]] },
+  { group: 'Extras', rows: [['Skip-the-queue pick-up box (per person)', 1000, null], ['Switch ski ↔ snowboard (once)', 1000, null]] },
+  { group: 'Buy there (not rented)', rows: [['Gloves', 1500, null], ['Beanie', 1500, null], ['Neck tube', 2500, null]] },
+]

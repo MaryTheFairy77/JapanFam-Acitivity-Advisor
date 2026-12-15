@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react'
+import { ChevronRight, Copy, ExternalLink, Info, X } from 'lucide-react'
+import { useYenRate } from '../tools'
 import { displayName, isKid, supabase, type Member } from '../lib'
-import { GALA_URL, PRICE, SIZES, answered, blankGear, cost, describe, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
+import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
 import { Avatar } from './Face'
 
 /** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
@@ -46,6 +47,9 @@ const ACTS: [Activity, string, string][] = [['snowboard', '🏂', 'Snowboard'], 
 
 function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; members: Member[]; rows: SnowGear[]; onClose: () => void; onSaved: () => void }) {
   const [view, setView] = useState<'mine' | 'all'>('mine')
+  const [info, setInfo] = useState(false)
+  const rate = useYenRate()
+  const rand = (n: number) => `R${Math.round(n * rate.zarPerYen).toLocaleString('en-ZA')}`
   const [who, setWho] = useState(me.id)
   const person = members.find((m) => m.id === who) ?? me
   const myKids = useMemo(() => kidsOf(me, members), [me, members])
@@ -104,8 +108,31 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
         onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Snow gear rental">
         <div className="mb-3 flex items-center">
           <h2 className="flex-1 font-display text-xl">🏂 Snow gear rental</h2>
+          <button onClick={() => setInfo((v) => !v)} aria-label="Price list" aria-expanded={info} className={`mr-2 flex h-11 w-11 items-center justify-center rounded-full ${info ? 'bg-iris text-white' : 'bg-white'}`}><Info className="h-5 w-5" /></button>
           <button onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white"><X className="h-5 w-5" /></button>
         </div>
+        {info && (
+          <div className="mb-3 space-y-3 rounded-2xl bg-white p-3 text-sm">
+            <p className="text-xs text-stone-500">Per day, GALA Yuzawa 2026-27. Child = elementary school and under. Rand at ¥1 = R{rate.zarPerYen.toFixed(3)} ({rate.live ? 'latest rate' : 'approximate'}), banks add fees.</p>
+            {PRICE_LIST.map((grp) => (
+              <details key={grp.group} open={grp.group === 'Sets'} className="rounded-xl border border-stone-200">
+                <summary className="min-h-[44px] cursor-pointer list-none px-3 py-3 font-semibold">{grp.group}</summary>
+                <ul className="border-t border-stone-100">
+                  {grp.rows.map(([label, adult, child]) => (
+                    <li key={label} className="flex items-start gap-2 border-b border-stone-100 px-3 py-2 last:border-0">
+                      <span className="flex-1">{label}</span>
+                      <span className="text-right tabular-nums">
+                        <span className="block font-medium">¥{adult.toLocaleString('en-US')} · {rand(adult)}</span>
+                        {child != null && <span className="block text-xs text-stone-500">child ¥{child.toLocaleString('en-US')} · {rand(child)}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+            <p className="text-xs text-stone-500">Premium skis/boards and premium wear can't be booked online, only on the day, so they aren't in the estimates.</p>
+          </div>
+        )}
         <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-stone-200/70 p-1 text-sm font-medium">
           {([['mine', 'My gear'], ['all', 'Everyone']] as const).map(([k, l]) => (
             <button key={k} onClick={() => { setView(k); setMsg(null) }} aria-pressed={view === k} className={`min-h-[40px] rounded-full ${view === k ? 'bg-white shadow' : ''}`}>{l}</button>
