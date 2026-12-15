@@ -179,7 +179,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (1/2-day prices as chosen, pick-up box extra)</p>
+            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (days as chosen, pick-up box not included)</p>
             <ul className="overflow-hidden rounded-2xl bg-white">
               {all.map(({ m, r }) => (
                 <li key={m.id} className="flex gap-3 border-b border-stone-100 px-3 py-3 last:border-0">
