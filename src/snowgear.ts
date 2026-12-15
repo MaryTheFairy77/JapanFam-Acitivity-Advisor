@@ -1,0 +1,52 @@
+/** 🏂 GALA Yuzawa rental (FISCHER SNOW BASE), season 2026-27. Prices/sizes from gala.co.jp/winter/rental, checked 15 Dec 2026. Re-check before booking. */
+export type Activity = 'snowboard' | 'ski' | 'none' | 'undecided'
+export interface SnowGear {
+  member_id: string; activity: Activity; mode: 'set' | 'separate'; items: string[]; wear: boolean; goggles: boolean; helmet: boolean
+  days: 1 | 2; height_cm: number | null; boot_cm: number | null; length_cm: number | null; wear_size: string | null; notes: string | null
+  updated_by?: string | null; updated_at?: string
+}
+export const GALA_URL = 'https://gala.co.jp/winter/rental/?wovn=en'
+export const blankGear = (member_id: string): SnowGear => ({ member_id, activity: 'undecided', mode: 'set', items: [], wear: false, goggles: false, helmet: false, days: 1, height_cm: null, boot_cm: null, length_cm: null, wear_size: null, notes: null })
+
+// ¥ per day: [adult/middle school+, elementary and under]
+export const PRICE = {
+  set: [6500, 4000], single: [4000, 2500], wear: [5500, 3000], goggles: [1800, 1800], helmet: [2300, 2300], pickupBox: 1000,
+} as const
+
+const range = (a: number, b: number, step: number) => Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => +(a + i * step).toFixed(1))
+export const SIZES = {
+  bootAdult: { ski: range(22.5, 33.5, 0.5), snowboard: range(22.5, 31.5, 0.5) },
+  bootChild: { ski: range(15, 24, 0.5), snowboard: range(17, 22, 0.5) },
+  lengthAdult: { ski: [145, 155, 165], snowboard: [135, 145, 155, 165] },
+  lengthChild: { ski: range(70, 140, 10), snowboard: range(90, 130, 10) },
+  wearAdult: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
+  wearChild: ['100', '110', '120', '130', '140'],
+}
+
+/** Estimated rental cost in ¥ (excludes the ¥1,000 pick-up-box fee). */
+export function cost(g: SnowGear, child: boolean): number {
+  if (g.activity === 'none' || g.activity === 'undecided') return 0
+  const i = child ? 1 : 0
+  let day = g.mode === 'set' ? PRICE.set[i] : g.items.length * PRICE.single[i]
+  if (g.wear) day += PRICE.wear[i]
+  if (g.goggles) day += PRICE.goggles[i]
+  if (g.helmet) day += PRICE.helmet[i]
+  return day * g.days
+}
+export const yen = (n: number) => `¥${n.toLocaleString('en-US')}`
+
+/** One-line description of a person's order, for the order sheet / copy-to-clipboard. */
+export function describe(g: SnowGear): string {
+  if (g.activity === 'none') return 'Not renting (not on the snow)'
+  if (g.activity === 'undecided') return 'Not decided yet'
+  const a = g.activity === 'ski' ? 'Ski' : 'Snowboard'
+  const main = g.activity === 'ski' ? 'skis' : 'board'
+  const parts: string[] = []
+  if (g.mode === 'set') parts.push(`${a} set (${g.activity === 'ski' ? 'skis, boots, poles' : 'board, boots'})`)
+  else parts.push(a + ': ' + ([g.items.includes('main') && main, g.items.includes('boots') && 'boots'].filter(Boolean).join(' + ') || 'no items picked'))
+  if (g.wear) parts.push('wear (jacket + pants)')
+  if (g.goggles) parts.push('goggles')
+  if (g.helmet) parts.push('helmet')
+  const sz = [g.height_cm && `${g.height_cm} cm tall`, g.boot_cm && `boots ${g.boot_cm} cm`, g.length_cm && `${main} ${g.length_cm} cm`, g.wear_size && `wear ${g.wear_size}`].filter(Boolean)
+  return `${parts.join(', ')} · ${g.days} day${g.days > 1 ? 's' : ''}${sz.length ? ' · ' + sz.join(', ') : ''}${g.notes ? ' · "' + g.notes + '"' : ''}`
+}

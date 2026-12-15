@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react'
+import { displayName, isKid, supabase, type Member } from '../lib'
+import { GALA_URL, PRICE, SIZES, blankGear, cost, describe, yen, type Activity, type SnowGear } from '../snowgear'
+import { Avatar } from './Face'
+
+/** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
+function useSnowGear() {
+  const [rows, setRows] = useState<SnowGear[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const refresh = useCallback(async () => {
+    const { data } = await Promise.resolve(supabase.from('snow_gear').select('*')).catch(() => ({ data: null }))
+    if (data) setRows(data as SnowGear[])
+    setLoaded(true)
+  }, [])
+  useEffect(() => { refresh() }, [refresh])
+  return { rows, loaded, refresh }
+}
+
+/** 🏂 card on the Home page: how many people have said what they want; tap to open the sheet. */
+export function SnowGearCard({ me, members }: { me: Member; members: Member[] }) {
+  const { rows, loaded, refresh } = useSnowGear()
+  const [open, setOpen] = useState(false)
+  const decided = rows.filter((r) => r.activity !== 'undecided').length
+  const mine = rows.find((r) => r.member_id === me.id)
+  const sub = !loaded ? 'GALA Yuzawa rental' : mine && mine.activity !== 'undecided' ? `You're down · ${decided} of ${members.length} have answered` : `Tell us what you want · ${decided} of ${members.length} have answered`
+  return (
+    <>
+      <button data-sound="tab" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-[22px] border-2 border-[#1f3a6d]/70 bg-white/90 p-3 text-left shadow-sm active:scale-[.99]">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e3ecf8] text-3xl">🏂</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">Snow gear rental</span>
+          <span className="block text-xs text-stone-500">{sub}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 text-stone-400" />
+      </button>
+      {open && <SnowGearSheet me={me} members={members} rows={rows} onClose={() => setOpen(false)} onSaved={refresh} />}
+    </>
+  )
+}
+
+const ACTS: [Activity, string, string][] = [['snowboard', '🏂', 'Snowboard'], ['ski', '⛷️', 'Ski'], ['none', '🙅', 'Not on snow'], ['undecided', '🤔', 'Not sure yet']]
+
+function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; members: Member[]; rows: SnowGear[]; onClose: () => void; onSaved: () => void }) {
+  const [view, setView] = useState<'mine' | 'all'>('mine')
+  const [who, setWho] = useState(me.id)
+  const person = members.find((m) => m.id === who) ?? me
+  const forOthers = person.id !== me.id
+  const canEdit = !isKid(me) || !forOthers
+  const [g, setG] = useState<SnowGear>(() => rows.find((r) => r.member_id === who) ?? blankGear(who))
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => { setG(rows.find((r) => r.member_id === who) ?? blankGear(who)); setMsg(null) }, [who]) // eslint-disable-line react-hooks/exhaustive-deps
+  const child = isKid(person)
+  const set = <K extends keyof SnowGear>(k: K, v: SnowGear[K]) => { setG((p) => ({ ...p, [k]: v })); setMsg(null) }
+  const on = g.activity === 'ski' || g.activity === 'snowboard'
+  const sk = g.activity === 'ski' ? 'ski' : 'snowboard'
+  const boots = (child ? SIZES.bootChild : SIZES.bootAdult)[sk]
+  const lens = (child ? SIZES.lengthChild : SIZES.lengthAdult)[sk]
+  const wears = child ? SIZES.wearChild : SIZES.wearAdult
+  const total = cost(g, child)
+
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const row = { ...g, member_id: who, updated_by: me.id, updated_at: new Date().toISOString() }
+    const { error } = await supabase.from('snow_gear').upsert(row)
+    setSaving(false)
+    if (error) setMsg('Could not save: ' + error.message)
+    else { setMsg('Saved ✓'); onSaved() }
+  }
+
+  const all = useMemo(() => members.map((m) => ({ m, r: rows.find((r) => r.member_id === m.id) ?? null })), [members, rows])
+  const renting = all.filter((x) => x.r && (x.r.activity === 'ski' || x.r.activity === 'snowboard'))
+  const grand = renting.reduce((s, x) => s + cost(x.r!, isKid(x.m)), 0)
+  const copy = async () => {
+    const lines = [`Snow gear order, GALA Yuzawa (${renting.length} renting)`,
+      ...renting.map((x) => `• ${displayName(x.m)}${isKid(x.m) ? ' (child)' : ''}: ${describe(x.r!)}`),
+      `Estimated total ${yen(grand)} + ${yen(PRICE.pickupBox)} pick-up box each if used`]
+    try { await navigator.clipboard.writeText(lines.join('\n')); setMsg('Copied ✓') } catch { setMsg('Could not copy') }
+  }
+
+  const Chip = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (
+    <button type="button" onClick={onClick} aria-pressed={active} disabled={!canEdit}
+      className={`min-h-[44px] rounded-full border px-4 text-sm font-medium ${active ? 'border-iris bg-iris text-white' : 'border-stone-300 bg-white'}`}>{children}</button>
+  )
+  const Pick = ({ label, value, opts, onChange, unit }: { label: string; value: string | number | null; opts: (string | number)[]; onChange: (v: string) => void; unit?: string }) => (
+    <label className="block">
+      <span className="text-sm font-medium text-stone-600">{label}</span>
+      <select value={value ?? ''} disabled={!canEdit} onChange={(e) => onChange(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3">
+        <option value="">Not sure</option>
+        {opts.map((o) => <option key={o} value={o}>{o}{unit ? ' ' + unit : ''}</option>)}
+      </select>
+    </label>
+  )
+
+  return (
+    <div className="fixed inset-0 z-[950] flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto sheet rounded-t-3xl bg-washi p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
+        onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Snow gear rental">
+        <div className="mb-3 flex items-center">
+          <h2 className="flex-1 font-display text-xl">🏂 Snow gear rental</h2>
+          <button onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-stone-200/70 p-1 text-sm font-medium">
+          {([['mine', 'My gear'], ['all', 'Everyone']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => { setView(k); setMsg(null) }} aria-pressed={view === k} className={`min-h-[40px] rounded-full ${view === k ? 'bg-white shadow' : ''}`}>{l}</button>
+          ))}
+        </div>
+
+        {view === 'mine' ? (
+          <div className="space-y-4">
+            <label className="block">
+              <span className="text-sm font-medium text-stone-600">Filling in for</span>
+              <span className="mt-1 flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3">
+                <Avatar m={person} className="h-8 w-8 text-lg" />
+                <select value={who} onChange={(e) => setWho(e.target.value)} className="h-12 min-w-0 flex-1 bg-transparent">
+                  {[me, ...members.filter((m) => m.id !== me.id)].map((m) => <option key={m.id} value={m.id}>{m.id === me.id ? 'Me · ' : ''}{displayName(m)}</option>)}
+                </select>
+              </span>
+            </label>
+            {!canEdit && <p className="rounded-xl bg-amber-50 p-3 text-sm">You can only change your own gear. Ask a grown-up to fill in for others.</p>}
+
+            <div>
+              <p className="mb-2 text-sm font-medium text-stone-600">What are they doing on the snow?</p>
+              <div className="flex flex-wrap gap-2">{ACTS.map(([k, e, l]) => <Chip key={k} active={g.activity === k} onClick={() => set('activity', k)}>{e} {l}</Chip>)}</div>
+            </div>
+
+            {on && (
+              <>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-stone-600">{sk === 'ski' ? 'Skis' : 'Snowboard'}: set or separate items?</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Chip active={g.mode === 'set'} onClick={() => set('mode', 'set')}>{sk === 'ski' ? 'Set: skis + boots + poles' : 'Set: board + boots'}</Chip>
+                    <Chip active={g.mode === 'separate'} onClick={() => set('mode', 'separate')}>Pick items</Chip>
+                  </div>
+                  {g.mode === 'separate' && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {([['main', sk === 'ski' ? 'Skis' : 'Board'], ['boots', 'Boots']] as const).map(([k, l]) => (
+                        <Chip key={k} active={g.items.includes(k)} onClick={() => set('items', g.items.includes(k) ? g.items.filter((x) => x !== k) : [...g.items, k])}>{l}</Chip>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-stone-600">Extras</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Chip active={g.wear} onClick={() => set('wear', !g.wear)}>🧥 Jacket + pants</Chip>
+                    <Chip active={g.goggles} onClick={() => set('goggles', !g.goggles)}>🥽 Goggles</Chip>
+                    <Chip active={g.helmet} onClick={() => set('helmet', !g.helmet)}>⛑️ Helmet</Chip>
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">Gloves and beanies can only be bought there, not rented. Bring your own thermals.</p>
+                </div>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-stone-600">How many days?</p>
+                  <div className="flex gap-2"><Chip active={g.days === 1} onClick={() => set('days', 1)}>1 day</Chip><Chip active={g.days === 2} onClick={() => set('days', 2)}>2 days</Chip></div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-sm font-medium text-stone-600">Height (cm)</span>
+                    <input inputMode="numeric" disabled={!canEdit} value={g.height_cm ?? ''} onChange={(e) => set('height_cm', e.target.value ? Math.min(230, Number(e.target.value.replace(/\D/g, '')) || 0) || null : null)}
+                      className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. 165" />
+                  </label>
+                  <Pick label="Boot size" unit="cm" value={g.boot_cm} opts={boots} onChange={(v) => set('boot_cm', v ? Number(v) : null)} />
+                  {(g.mode === 'set' || g.items.includes('main')) && <Pick label={sk === 'ski' ? 'Ski length' : 'Board length'} unit="cm" value={g.length_cm} opts={lens} onChange={(v) => set('length_cm', v ? Number(v) : null)} />}
+                  {g.wear && <Pick label="Clothing size" value={g.wear_size} opts={wears} onChange={(v) => set('wear_size', v || null)} />}
+                </div>
+                <p className="text-xs text-stone-500">Not sure of a size? Leave it as "Not sure": GALA also fits clothing by the height entered on the order, and you can swap sizes at their exchange counter.</p>
+                <label className="block">
+                  <span className="text-sm font-medium text-stone-600">Notes (optional)</span>
+                  <input maxLength={300} disabled={!canEdit} value={g.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. first time, wide feet" />
+                </label>
+                <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Estimate: <b>{yen(total)}</b> for {g.days} day{g.days > 1 ? 's' : ''}{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
+              </>
+            )}
+            <div className="flex items-center gap-3">
+              <button onClick={save} disabled={saving || !canEdit} className="min-h-[52px] flex-1 rounded-2xl bg-torii px-5 text-lg font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+              {msg && <span className="text-sm text-stone-600" role="status">{msg}</span>}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (1/2-day prices as chosen, pick-up box extra)</p>
+            <ul className="overflow-hidden rounded-2xl bg-white">
+              {all.map(({ m, r }) => (
+                <li key={m.id} className="flex gap-3 border-b border-stone-100 px-3 py-3 last:border-0">
+                  <Avatar m={m} className="h-9 w-9 shrink-0 text-xl" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
+                    <span className={`block text-xs ${r && r.activity !== 'undecided' ? 'text-stone-600' : 'text-stone-400'}`}>{r ? describe(r) : 'Not answered yet'}</span>
+                  </span>
+                  <button onClick={() => { setWho(m.id); setView('mine') }} className="self-start text-xs font-medium text-iris">Edit</button>
+                </li>
+              ))}
+            </ul>
+            <button onClick={copy} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white font-semibold"><Copy className="h-4 w-4" /> Copy order summary</button>
+            {msg && <p className="text-center text-sm text-stone-600" role="status">{msg}</p>}
+          </div>
+        )}
+
+        <a href={GALA_URL} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-2 text-sm text-iris"><ExternalLink className="h-4 w-4" /> GALA Yuzawa rental page · 2026-27 prices</a>
+        <p className="mt-1 text-center text-xs text-stone-500">Skip-the-queue pick-up box: book by 12:00 two days before, credit card, one booking per person. Regular online booking takes up to 4 people.</p>
+      </div>
+    </div>
+  )
+}

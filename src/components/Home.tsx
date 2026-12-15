@@ -245,7 +245,7 @@ export default function Home({ me, data, onLogout }: {
       {tab === 'home' ? (
         <Suspense fallback={<div className="p-10 text-center text-stone-400">Loading…</div>}>
           {fujiBg}
-          <div key="home" className={slide}><HomeScreen places={effPlaces} voteCount={voteCount} photoUrls={photoUrls} onGo={(d) => setTab(d)} onOpen={(p) => setViewingId(p.id)} /></div>
+          <div key="home" className={slide}><HomeScreen me={me} members={members} places={effPlaces} voteCount={voteCount} photoUrls={photoUrls} onGo={(d) => setTab(d)} onOpen={(p) => setViewingId(p.id)} /></div>
         </Suspense>
       ) : tab === 'map' ? (
         <Suspense fallback={<div className="h-[calc(100dvh-4.5rem)] animate-pulse bg-[#fbf3e6]" />}>

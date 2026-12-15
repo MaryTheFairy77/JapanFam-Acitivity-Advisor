@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo } from 'react'
-import { HOTELS, catOf, km, regionOf, type Place } from '../lib'
+import { HOTELS, catOf, km, regionOf, type Member, type Place } from '../lib'
+import { SnowGearCard } from './SnowGear'
 import Thumb from './Thumb'
 import { tripToday } from '../tools'
 
@@ -22,8 +23,8 @@ const PRIZES = [
   { e: '🛍️', label: 'Shop', test: (p: Place) => p.kind === 'activity' && catOf(p) === 'shopping' },
 ]
 
-export default function HomeScreen({ places, voteCount, photoUrls, onGo, onOpen }: {
-  places: Place[]; voteCount: Record<string, number>; photoUrls: Record<string, string>
+export default function HomeScreen({ me, members, places, voteCount, photoUrls, onGo, onOpen }: {
+  me: Member; members: Member[]; places: Place[]; voteCount: Record<string, number>; photoUrls: Record<string, string>
   onGo: (d: Door) => void; onOpen: (p: Place) => void
 }) {
   const t = tripToday()
@@ -103,6 +104,9 @@ export default function HomeScreen({ places, voteCount, photoUrls, onGo, onOpen 
           </button>
         ))}
       </nav>
+
+      {/* 🏂 GALA Yuzawa snow gear: everyone records what they want, Khadeeja books it */}
+      <SnowGearCard me={me} members={members} />
 
       {/* 番付 Banzuke: a sumo ranking sheet. East = Tokyo (red), West = Osaka (indigo). */}
       <section aria-labelledby="banzuke-title" className="relative rounded-[22px] border-[3px] border-[#c8102e] bg-[#fbf3e6] p-1.5 shadow-md">
