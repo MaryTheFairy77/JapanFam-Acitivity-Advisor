@@ -2,11 +2,11 @@
 export type Activity = 'snowboard' | 'ski' | 'none' | 'undecided'
 export interface SnowGear {
   member_id: string; activity: Activity; mode: 'set' | 'separate'; items: string[]; wear: boolean; goggles: boolean; helmet: boolean
-  days: 1 | 2; height_cm: number | null; boot_cm: number | null; length_cm: number | null; wear_size: string | null; notes: string | null
+  days: 1 | 2; height_cm: number | null; boot_cm: number | null; shoe_size: string | null; length_cm: number | null; wear_size: string | null; notes: string | null
   updated_by?: string | null; updated_at?: string
 }
 export const GALA_URL = 'https://gala.co.jp/winter/rental/?wovn=en'
-export const blankGear = (member_id: string): SnowGear => ({ member_id, activity: 'undecided', mode: 'set', items: [], wear: false, goggles: false, helmet: false, days: 1, height_cm: null, boot_cm: null, length_cm: null, wear_size: null, notes: null })
+export const blankGear = (member_id: string): SnowGear => ({ member_id, activity: 'undecided', mode: 'set', items: [], wear: false, goggles: false, helmet: false, days: 1, height_cm: null, boot_cm: null, shoe_size: null, length_cm: null, wear_size: null, notes: null })
 
 // ¥ per day: [adult/middle school+, elementary and under]
 export const PRICE = {
@@ -47,7 +47,7 @@ export function describe(g: SnowGear): string {
   if (g.wear) parts.push('wear (jacket + pants)')
   if (g.goggles) parts.push('goggles')
   if (g.helmet) parts.push('helmet')
-  const sz = [g.height_cm && `${g.height_cm} cm tall`, g.boot_cm && `boots ${g.boot_cm} cm`, g.length_cm && `${main} ${g.length_cm} cm`, g.wear_size && `wear ${g.wear_size}`].filter(Boolean)
+  const sz = [g.height_cm && `${g.height_cm} cm tall`, g.boot_cm && `boots ${g.boot_cm} cm${g.shoe_size ? ' (' + shoeLabel(g.shoe_size) + ')' : ''}`, g.length_cm && `${main} ${g.length_cm} cm`, g.wear_size && `wear ${g.wear_size}`].filter(Boolean)
   return `${parts.join(', ')} · 1 day${sz.length ? ' · ' + sz.join(', ') : ''}${g.notes ? ' · "' + g.notes + '"' : ''}`
 }
 
@@ -92,6 +92,7 @@ export function exportRows<M extends { id: string; name: string; nickname: strin
       'Goggles': go ? yn(r!.goggles) : '',
       'Helmet': go ? yn(r!.helmet) : '',
       'Height (cm)': go ? r!.height_cm ?? '' : '',
+      'Shoe size': go && r!.shoe_size ? shoeLabel(r!.shoe_size) : '',
       'Boot size (cm)': go ? r!.boot_cm ?? '' : '',
       [`${main} length (cm)`]: go ? r!.length_cm ?? '' : '',
       'Clothing size': go ? r!.wear_size ?? '' : '',
@@ -109,4 +110,32 @@ export function exportRows<M extends { id: string; name: string; nickname: strin
   const blank: Record<string, unknown> = Object.fromEntries(Object.keys(norm[0] ?? {}).map((k) => [k, '']))
   norm.push({ ...blank, 'Name': 'TOTAL', 'Status': `${renting} renting`, 'Est. price (¥)': total })
   return norm
+}
+
+// ── Shoe sizes: people know their UK (South African) size, GALA wants boot size in cm. ──
+// Codes: W5.5 = women's UK 5.5, M9 = men's UK 9, C10 = kids' UK child 10, Y2 = kids' UK youth 2.
+export type ShoeGroup = 'W' | 'M' | 'K'
+const seq = (a: number, b: number, step: number) => range(a, b, step)
+export const SHOE_CODES: Record<ShoeGroup, string[]> = {
+  W: seq(3, 10, 0.5).map((n) => 'W' + n),
+  M: seq(6, 13, 0.5).map((n) => 'M' + n),
+  K: [...seq(8, 13, 1).map((n) => 'C' + n), ...seq(1, 5, 1).map((n) => 'Y' + n)],
+}
+export const shoeGroupOf = (code: string | null): ShoeGroup | null => (!code ? null : code[0] === 'W' ? 'W' : code[0] === 'M' ? 'M' : 'K')
+const footCm = (code: string): number => {
+  const n = Number(code.slice(1)); const u = code[0] === 'C' ? n - 13.33 : n  // UK sizes run on one scale: child 13 is followed by 1
+  return ((u + 25) / 3) * 2.54 - 1.5
+}
+/** GALA boot size (cm, 0.5 steps, rounded up) for a shoe code, kept inside GALA's range for the item. */
+export function bootCmFor(code: string, activity: 'ski' | 'snowboard', child: boolean): number {
+  const list = (child ? SIZES.bootChild : SIZES.bootAdult)[activity]
+  const cm = Math.ceil(footCm(code) * 2) / 2
+  return Math.min(list[list.length - 1], Math.max(list[0], cm))
+}
+export function shoeLabel(code: string, long = true): string {
+  const eu = Math.round((footCm(code) + 1.5) * 1.5)
+  const n = code.slice(1)
+  const uk = code[0] === 'C' ? `UK child ${n}` : `UK ${n}`
+  const who = code[0] === 'W' ? "Women's" : code[0] === 'M' ? "Men's" : 'Kids'
+  return long ? `${who} ${uk} · EU ${eu}` : `${uk} · EU ${eu}`
 }

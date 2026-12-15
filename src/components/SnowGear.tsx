@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Copy, Download, ExternalLink, Info, X } from 'lucide-react'
 import { useYenRate } from '../tools'
 import { displayName, downloadCsv, isKid, supabase, type Member } from '../lib'
-import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, exportRows, guardiansOf, kidsOf, yen, type Activity, type SnowGear } from '../snowgear'
+import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, exportRows, guardiansOf, kidsOf, yen, SHOE_CODES, bootCmFor, shoeGroupOf, shoeLabel, type ShoeGroup, type Activity, type SnowGear } from '../snowgear'
 import { Avatar } from './Face'
 
 /** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
@@ -58,20 +58,21 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
   const canEdit = !isKid(me) || !forOthers
   const [g, setG] = useState<SnowGear>(() => rows.find((r) => r.member_id === who) ?? blankGear(who))
   const [saving, setSaving] = useState(false)
+  const [shoeGroup, setShoeGroup] = useState<ShoeGroup | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  useEffect(() => { setG(rows.find((r) => r.member_id === who) ?? blankGear(who)); setMsg(null) }, [who]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const r = rows.find((x) => x.member_id === who) ?? blankGear(who); setG(r); setShoeGroup(shoeGroupOf(r.shoe_size) ?? (isKid(members.find((m) => m.id === who) ?? me) ? 'K' : null)); setMsg(null) }, [who]) // eslint-disable-line react-hooks/exhaustive-deps
   const child = isKid(person)
   const set = <K extends keyof SnowGear>(k: K, v: SnowGear[K]) => { setG((p) => ({ ...p, [k]: v })); setMsg(null) }
   const on = g.activity === 'ski' || g.activity === 'snowboard'
   const sk = g.activity === 'ski' ? 'ski' : 'snowboard'
-  const boots = (child ? SIZES.bootChild : SIZES.bootAdult)[sk]
   const lens = (child ? SIZES.lengthChild : SIZES.lengthAdult)[sk]
   const wears = child ? SIZES.wearChild : SIZES.wearAdult
   const total = cost(g, child)
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const row = { ...g, days: 1, member_id: who, updated_by: me.id, updated_at: new Date().toISOString() }
+    const boot = g.shoe_size && on ? bootCmFor(g.shoe_size, sk, child) : g.boot_cm
+    const row = { ...g, boot_cm: boot, days: 1, member_id: who, updated_by: me.id, updated_at: new Date().toISOString() }
     const { error } = await supabase.from('snow_gear').upsert(row)
     setSaving(false)
     if (error) setMsg('Could not save: ' + error.message)
@@ -192,13 +193,30 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                   </div>
                   <p className="mt-1 text-xs text-stone-500">Gloves and beanies can only be bought there, not rented. Bring your own thermals.</p>
                 </div>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-stone-600">Shoe size</p>
+                  <div className="flex flex-wrap gap-2">
+                    {([['W', "👩 Women's"], ['M', "👨 Men's"], ['K', '🧒 Kids']] as const).map(([k, l]) => (
+                      <Chip key={k} active={shoeGroup === k} onClick={() => { setShoeGroup(k); if (shoeGroupOf(g.shoe_size) !== k) set('shoe_size', null) }}>{l}</Chip>
+                    ))}
+                  </div>
+                  {shoeGroup && (
+                    <label className="mt-2 block">
+                      <select value={g.shoe_size ?? ''} disabled={!canEdit} onChange={(e) => { const v = e.target.value || null; setG((p) => ({ ...p, shoe_size: v, boot_cm: v ? bootCmFor(v, sk, child) : null })); setMsg(null) }}
+                        className="h-12 w-full rounded-xl border border-stone-300 bg-white px-3" aria-label="Shoe size">
+                        <option value="">Not sure</option>
+                        {SHOE_CODES[shoeGroup].map((c) => <option key={c} value={c}>{shoeLabel(c, false)}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {g.shoe_size && <p className="mt-1 text-xs text-stone-500">GALA boot size we'll order: <b>{bootCmFor(g.shoe_size, sk, child)} cm</b>. In between sizes, boots round up.</p>}
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span className="text-sm font-medium text-stone-600">Height (cm)</span>
                     <input inputMode="numeric" disabled={!canEdit} value={g.height_cm ?? ''} onChange={(e) => set('height_cm', e.target.value ? Math.min(230, Number(e.target.value.replace(/\D/g, '')) || 0) || null : null)}
                       className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. 165" />
                   </label>
-                  <Pick label="Boot size" unit="cm" value={g.boot_cm} opts={boots} onChange={(v) => set('boot_cm', v ? Number(v) : null)} />
                   {(g.mode === 'set' || g.items.includes('main')) && <Pick label={sk === 'ski' ? 'Ski length' : 'Board length'} unit="cm" value={g.length_cm} opts={lens} onChange={(v) => set('length_cm', v ? Number(v) : null)} />}
                   {g.wear && <Pick label="Clothing size" value={g.wear_size} opts={wears} onChange={(v) => set('wear_size', v || null)} />}
                 </div>
