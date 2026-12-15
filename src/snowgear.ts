@@ -48,5 +48,5 @@ export function describe(g: SnowGear): string {
   if (g.goggles) parts.push('goggles')
   if (g.helmet) parts.push('helmet')
   const sz = [g.height_cm && `${g.height_cm} cm tall`, g.boot_cm && `boots ${g.boot_cm} cm`, g.length_cm && `${main} ${g.length_cm} cm`, g.wear_size && `wear ${g.wear_size}`].filter(Boolean)
-  return `${parts.join(', ')} · ${g.days} day${g.days > 1 ? 's' : ''}${sz.length ? ' · ' + sz.join(', ') : ''}${g.notes ? ' · "' + g.notes + '"' : ''}`
+  return `${parts.join(', ')} · 1 day${sz.length ? ' · ' + sz.join(', ') : ''}${g.notes ? ' · "' + g.notes + '"' : ''}`
 }

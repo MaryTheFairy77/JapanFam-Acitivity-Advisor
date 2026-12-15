@@ -62,7 +62,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const row = { ...g, member_id: who, updated_by: me.id, updated_at: new Date().toISOString() }
+    const row = { ...g, days: 1, member_id: who, updated_by: me.id, updated_at: new Date().toISOString() }
     const { error } = await supabase.from('snow_gear').upsert(row)
     setSaving(false)
     if (error) setMsg('Could not save: ' + error.message)
@@ -150,10 +150,6 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                   </div>
                   <p className="mt-1 text-xs text-stone-500">Gloves and beanies can only be bought there, not rented. Bring your own thermals.</p>
                 </div>
-                <div>
-                  <p className="mb-2 text-sm font-medium text-stone-600">How many days?</p>
-                  <div className="flex gap-2"><Chip active={g.days === 1} onClick={() => set('days', 1)}>1 day</Chip><Chip active={g.days === 2} onClick={() => set('days', 2)}>2 days</Chip></div>
-                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span className="text-sm font-medium text-stone-600">Height (cm)</span>
@@ -169,7 +165,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                   <span className="text-sm font-medium text-stone-600">Notes (optional)</span>
                   <input maxLength={300} disabled={!canEdit} value={g.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. first time, wide feet" />
                 </label>
-                <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Estimate: <b>{yen(total)}</b> for {g.days} day{g.days > 1 ? 's' : ''}{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
+                <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Estimate: <b>{yen(total)}</b> for the day{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
               </>
             )}
             <div className="flex items-center gap-3">
@@ -179,7 +175,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (days as chosen, pick-up box not included)</p>
+            <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (1 day each, pick-up box not included)</p>
             <ul className="overflow-hidden rounded-2xl bg-white">
               {all.map(({ m, r }) => (
                 <li key={m.id} className="flex gap-3 border-b border-stone-100 px-3 py-3 last:border-0">
