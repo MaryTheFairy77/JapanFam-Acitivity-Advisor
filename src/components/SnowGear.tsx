@@ -176,17 +176,18 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-stone-600">{renting.length} renting · estimated <b>{yen(grand)}</b> (1 day each, pick-up box not included)</p>
+            <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => x.r && x.r.activity !== 'undecided').length} answered</span> · <span className="text-red-600">✗ {all.filter((x) => !x.r || x.r.activity === 'undecided').length} still to answer</span></p>
             <ul className="overflow-hidden rounded-2xl bg-white">
-              {all.map(({ m, r }) => (
-                <li key={m.id} className="flex gap-3 border-b border-stone-100 px-3 py-3 last:border-0">
+              {all.map(({ m, r }) => { const done = !!r && r.activity !== 'undecided'; return (
+                <li key={m.id} className={`flex gap-3 border-b border-stone-100 border-l-4 px-3 py-3 last:border-b-0 ${done ? 'border-l-emerald-500 bg-emerald-50/60' : 'border-l-red-500 bg-red-50/70'}`}>
                   <Avatar m={m} className="h-9 w-9 shrink-0 text-xl" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
-                    <span className={`block text-xs ${r && r.activity !== 'undecided' ? 'text-stone-600' : 'text-stone-400'}`}>{r ? describe(r) : 'Not answered yet'}</span>
+                    <span className={`block font-medium ${done ? 'text-emerald-800' : 'text-red-700'}`}>{done ? '✓ ' : '✗ '}{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
+                    <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-600'}`}>{done ? describe(r!) : 'Not answered yet'}</span>
                   </span>
                   <button onClick={() => { setWho(m.id); setView('mine') }} className="self-start text-xs font-medium text-iris">Edit</button>
                 </li>
-              ))}
+              ) })}
             </ul>
             <button onClick={copy} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white font-semibold"><Copy className="h-4 w-4" /> Copy order summary</button>
             {msg && <p className="text-center text-sm text-stone-600" role="status">{msg}</p>}
