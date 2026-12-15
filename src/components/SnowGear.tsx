@@ -29,12 +29,12 @@ export function SnowGearCard({ me, members }: { me: Member; members: Member[] })
   const sub = !loaded ? 'GALA Yuzawa rental' : `${answered(mine) ? "You're down" : 'Tell us what you want'} · ${decided} of ${members.length} answered · ${yen(running)} so far`
   return (
     <>
-      <button data-sound="tab" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-[22px] border-2 border-[#1f3a6d]/70 bg-white/90 p-3 text-left shadow-sm active:scale-[.99]">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e3ecf8] text-3xl">🏂</span>
+      <button data-sound="tab" onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-[22px] border-2 border-iris/60 bg-white/90 p-3 text-left shadow-sm active:scale-[.99]">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-3xl">🏂</span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold">Snow gear rental</span>
           <span className="block text-xs text-stone-500">{sub}</span>
-          {loaded && owed.length > 0 && <span className="block text-xs font-semibold text-red-600">Still needed for {owed.map(displayName).join(', ')}</span>}
+          {loaded && owed.length > 0 && <span className="block text-xs font-semibold text-red-700">Still needed for {owed.map(displayName).join(', ')}</span>}
         </span>
         <ChevronRight className="h-5 w-5 text-stone-400" />
       </button>
@@ -207,7 +207,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                   <span className="text-sm font-medium text-stone-600">Notes (optional)</span>
                   <input maxLength={300} disabled={!canEdit} value={g.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. first time, wide feet" />
                 </label>
-                <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Estimate: <b>{yen(total)}</b> for the day{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
+                <p className="rounded-xl bg-sky-100 p-3 text-sm">Estimate: <b>{yen(total)}</b> for the day{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
               </>
             )}
             <div className="flex items-center gap-3">
@@ -217,15 +217,15 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="rounded-xl bg-[#e3ecf8] p-3 text-sm">Running total: <b className="text-base">{yen(grand)}</b> · {renting.length} renting, 1 day each<span className="block text-xs text-stone-500">Pick-up box (¥1,000 each) not included. Goes up as people answer.</span></p>
-            <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => answered(x.r)).length} answered</span> · <span className="text-red-600">✗ {all.filter((x) => !answered(x.r)).length} still to answer</span></p>
+            <p className="rounded-xl bg-sky-100 p-3 text-sm">Running total: <b className="text-base">{yen(grand)}</b> · {renting.length} renting, 1 day each<span className="block text-xs text-stone-500">Pick-up box (¥1,000 each) not included. Goes up as people answer.</span></p>
+            <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => answered(x.r)).length} answered</span> · <span className="text-red-700">✗ {all.filter((x) => !answered(x.r)).length} still to answer</span></p>
             <ul className="overflow-hidden rounded-2xl bg-white">
               {all.map(({ m, r }) => { const done = answered(r); const who2 = guardiansOf(m, members).map(displayName); return (
                 <li key={m.id} className={`flex gap-3 border-b border-stone-100 border-l-4 px-3 py-3 last:border-b-0 ${done ? 'border-l-emerald-500 bg-emerald-50/60' : 'border-l-red-500 bg-red-50/70'}`}>
                   <Avatar m={m} className="h-9 w-9 shrink-0 text-xl" />
                   <span className="min-w-0 flex-1">
                     <span className={`block font-medium ${done ? 'text-emerald-800' : 'text-red-700'}`}>{done ? '✓ ' : '✗ '}{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
-                    <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-600'}`}>{done ? describe(r!) : `Not answered yet${who2.length ? ' · ' + who2.join(' or ') + ' to fill in' : ''}`}</span>
+                    <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-700'}`}>{done ? describe(r!) : `Not answered yet${who2.length ? ' · ' + who2.join(' or ') + ' to fill in' : ''}`}</span>
                   </span>
                   <button onClick={() => { setWho(m.id); setView('mine') }} className="self-start text-xs font-medium text-iris">Edit</button>
                 </li>

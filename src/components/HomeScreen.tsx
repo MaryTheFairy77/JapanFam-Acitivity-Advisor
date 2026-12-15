@@ -74,6 +74,9 @@ export default function HomeScreen({ me, members, places, voteCount, photoUrls, 
 
   return (
     <div className="relative z-10 space-y-5 px-4 pb-10 pt-4">
+      {/* 🏂 GALA Yuzawa snow gear: everyone records what they want, Khadeeja books it (above the map, 15 Dec) */}
+      <SnowGearCard me={me} members={members} />
+
       {/* The map, front and centre */}
       <button onClick={() => onGo('map')} aria-label={`Open the map (${H.city})`}
         className="relative block aspect-square w-full overflow-hidden rounded-[28px] border-[3px] border-[#d65a6f] bg-[#fbf3e6] shadow-md active:scale-[.99]">
@@ -104,9 +107,6 @@ export default function HomeScreen({ me, members, places, voteCount, photoUrls, 
           </button>
         ))}
       </nav>
-
-      {/* 🏂 GALA Yuzawa snow gear: everyone records what they want, Khadeeja books it */}
-      <SnowGearCard me={me} members={members} />
 
       {/* 番付 Banzuke: a sumo ranking sheet. East = Tokyo (red), West = Osaka (indigo). */}
       <section aria-labelledby="banzuke-title" className="relative rounded-[22px] border-[3px] border-[#c8102e] bg-[#fbf3e6] p-1.5 shadow-md">
