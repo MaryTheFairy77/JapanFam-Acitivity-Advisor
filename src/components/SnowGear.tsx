@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Copy, Download, ExternalLink, Info, X } from 'lucide-react'
 import { useYenRate } from '../tools'
 import { displayName, downloadCsv, isKid, supabase, type Member } from '../lib'
-import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, exportRows, guardiansOf, kidsOf, yen, SHOE_CODES, bootCmFor, shoeGroupOf, shoeLabel, type ShoeGroup, type Activity, type SnowGear } from '../snowgear'
+import { GALA_URL, PRICE, PRICE_LIST, SIZES, answered, blankGear, cost, describe, exportRows, hasOrder, onSnow, EXTRA_ITEMS, PREMIUM, guardiansOf, kidsOf, yen, SHOE_CODES, bootCmFor, shoeGroupOf, shoeLabel, type ShoeGroup, type Activity, type SnowGear } from '../snowgear'
 import { Avatar } from './Face'
 
 /** Loads everyone's snow-gear rows. Small table, so no snapshot/offline copy: it simply shows nothing when offline. */
@@ -11,7 +11,7 @@ function useSnowGear() {
   const [loaded, setLoaded] = useState(false)
   const refresh = useCallback(async () => {
     const { data } = await Promise.resolve(supabase.from('snow_gear').select('*')).catch(() => ({ data: null }))
-    if (data) setRows(data as SnowGear[])
+    if (data) setRows((data as SnowGear[]).map((r) => ({ ...r, extras: r.extras ?? [] })))
     setLoaded(true)
   }, [])
   useEffect(() => { refresh() }, [refresh])
@@ -43,7 +43,7 @@ export function SnowGearCard({ me, members }: { me: Member; members: Member[] })
   )
 }
 
-const ACTS: [Activity, string, string][] = [['snowboard', '🏂', 'Snowboard'], ['ski', '⛷️', 'Ski'], ['none', '🙅', 'Not on snow'], ['undecided', '🤔', 'Not sure yet']]
+const ACTS: [Activity, string, string][] = [['snowboard', '🏂', 'Snowboard'], ['ski', '⛷️', 'Ski'], ['none', '🛷', 'No ski/board'], ['undecided', '🤔', 'Not sure yet']]
 
 function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; members: Member[]; rows: SnowGear[]; onClose: () => void; onSaved: () => void }) {
   const [view, setView] = useState<'mine' | 'all'>('mine')
@@ -63,7 +63,8 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
   useEffect(() => { const r = rows.find((x) => x.member_id === who) ?? blankGear(who); setG(r); setShoeGroup(shoeGroupOf(r.shoe_size) ?? (isKid(members.find((m) => m.id === who) ?? me) ? 'K' : null)); setMsg(null) }, [who]) // eslint-disable-line react-hooks/exhaustive-deps
   const child = isKid(person)
   const set = <K extends keyof SnowGear>(k: K, v: SnowGear[K]) => { setG((p) => ({ ...p, [k]: v })); setMsg(null) }
-  const on = g.activity === 'ski' || g.activity === 'snowboard'
+  const toggleExtra = (k: string) => { setG((p) => ({ ...p, extras: p.extras.includes(k) ? p.extras.filter((x) => x !== k) : [...p.extras, k] })); setMsg(null) }
+  const on = onSnow(g)
   const sk = g.activity === 'ski' ? 'ski' : 'snowboard'
   const lens = (child ? SIZES.lengthChild : SIZES.lengthAdult)[sk]
   const wears = child ? SIZES.wearChild : SIZES.wearAdult
@@ -80,10 +81,10 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
   }
 
   const all = useMemo(() => members.map((m) => ({ m, r: rows.find((r) => r.member_id === m.id) ?? null })), [members, rows])
-  const renting = all.filter((x) => x.r && (x.r.activity === 'ski' || x.r.activity === 'snowboard'))
+  const renting = all.filter((x) => hasOrder(x.r))
   const grand = renting.reduce((s, x) => s + cost(x.r!, isKid(x.m)), 0)
   const copy = async () => {
-    const lines = [`Snow gear order, GALA Yuzawa (${renting.length} renting)`,
+    const lines = [`Snow gear order, GALA Yuzawa (${renting.length} ordering)`,
       ...renting.map((x) => `• ${displayName(x.m)}${isKid(x.m) ? ' (child)' : ''}: ${describe(x.r!)}`),
       `Estimated total ${yen(grand)} + ${yen(PRICE.pickupBox)} pick-up box each if used`]
     try { await navigator.clipboard.writeText(lines.join('\n')); setMsg('Copied ✓') } catch { setMsg('Could not copy') }
@@ -191,7 +192,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                     <Chip active={g.goggles} onClick={() => set('goggles', !g.goggles)}>🥽 Goggles</Chip>
                     <Chip active={g.helmet} onClick={() => set('helmet', !g.helmet)}>⛑️ Helmet</Chip>
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">Gloves and beanies can only be bought there, not rented. Bring your own thermals.</p>
+                  <p className="mt-1 text-xs text-stone-500">Goggles and helmet are rented. Gloves, beanies and neck tubes are bought there (pick them under Other rentals below). Bring your own thermals.</p>
                 </div>
                 <div>
                   <p className="mb-2 text-sm font-medium text-stone-600">Shoe size</p>
@@ -225,6 +226,28 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                   <span className="text-sm font-medium text-stone-600">Notes (optional)</span>
                   <input maxLength={300} disabled={!canEdit} value={g.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} className="mt-1 h-12 w-full rounded-xl border border-stone-300 bg-white px-3" placeholder="e.g. first time, wide feet" />
                 </label>
+              </>
+            )}
+            {g.activity !== 'undecided' && (
+              <>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-stone-600">Other rentals and things to buy</p>
+                  <div className="flex flex-wrap gap-2">
+                    {EXTRA_ITEMS.map((e) => <Chip key={e.k} active={g.extras.includes(e.k)} onClick={() => toggleExtra(e.k)}>{e.label}</Chip>)}
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">Sleds are collected at Cheers (top of the gondola). Snow boots, gloves, beanies and neck tubes are at Cowabunga (gondola base).</p>
+                </div>
+                {on && !child && (
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-stone-600">⭐ Premium gear (adults)</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Chip active={g.extras.includes('pgear')} onClick={() => toggleExtra('pgear')}>{sk === 'ski' ? 'Premium skis' : 'Premium snowboard'} (+ boots {yen(PREMIUM.gearSet)})</Chip>
+                      <Chip active={g.extras.includes('pwear')} onClick={() => toggleExtra('pwear')}>Premium jacket + pants ({yen(PREMIUM.wear)})</Chip>
+                      {sk === 'ski' && g.extras.includes('pgear') && <Chip active={g.extras.includes('ppole')} onClick={() => toggleExtra('ppole')}>Premium poles ({yen(PREMIUM.pole)})</Chip>}
+                    </div>
+                    <p className="mt-1 text-xs text-red-700">Premium can't be booked online. It's rented on the day at Cowabunga (3F, last rental 12:00), so it's not part of the online order.</p>
+                  </div>
+                )}
                 <p className="rounded-xl bg-sky-100 p-3 text-sm">Estimate: <b>{yen(total)}</b> for the day{child ? ' (child price)' : ''}. Skip-the-queue pick-up box is ¥1,000 extra each.</p>
               </>
             )}
@@ -235,14 +258,14 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="rounded-xl bg-sky-100 p-3 text-sm">Running total: <b className="text-base">{yen(grand)}</b> · {renting.length} renting, 1 day each<span className="block text-xs text-stone-500">Pick-up box (¥1,000 each) not included. Goes up as people answer.</span></p>
+            <p className="rounded-xl bg-sky-100 p-3 text-sm">Running total: <b className="text-base">{yen(grand)}</b> · {renting.length} ordering, 1 day each<span className="block text-xs text-stone-500">Pick-up box (¥1,000 each) not included. Goes up as people answer.</span></p>
             <p className="text-sm font-medium"><span className="text-emerald-700">✓ {all.filter((x) => answered(x.r)).length} answered</span> · <span className="text-red-700">✗ {all.filter((x) => !answered(x.r)).length} still to answer</span></p>
             <ul className="overflow-hidden rounded-2xl bg-white">
               {all.map(({ m, r }) => { const done = answered(r); const who2 = guardiansOf(m, members).map(displayName); return (
                 <li key={m.id} className={`flex gap-3 border-b border-stone-100 border-l-4 px-3 py-3 last:border-b-0 ${done ? 'border-l-emerald-500 bg-emerald-50/60' : 'border-l-red-500 bg-red-50/70'}`}>
                   <Avatar m={m} className="h-9 w-9 shrink-0 text-xl" />
                   <span className="min-w-0 flex-1">
-                    <span className={`block font-medium ${done ? 'text-emerald-800' : 'text-red-700'}`}>{done ? '✓ ' : '✗ '}{displayName(m)}{r && (r.activity === 'ski' || r.activity === 'snowboard') && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
+                    <span className={`block font-medium ${done ? 'text-emerald-800' : 'text-red-700'}`}>{done ? '✓ ' : '✗ '}{displayName(m)}{r && hasOrder(r) && <span className="ml-2 text-xs font-normal text-stone-500">{yen(cost(r, isKid(m)))}</span>}</span>
                     <span className={`block text-xs ${done ? 'text-stone-600' : 'text-red-700'}`}>{done ? describe(r!) : `Not answered yet${who2.length ? ' · ' + who2.join(' or ') + ' to fill in' : ''}`}</span>
                   </span>
                   <button onClick={() => { setWho(m.id); setView('mine') }} className="self-start text-xs font-medium text-iris">Edit</button>
