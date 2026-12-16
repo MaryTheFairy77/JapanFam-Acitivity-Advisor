@@ -64,7 +64,7 @@ export const yen = (n: number) => `¥${n.toLocaleString('en-US')}`
 export function describe(g: SnowGear): string {
   if (g.activity === 'undecided') return 'Not decided yet'
   const extra = EXTRA_ITEMS.filter((e) => g.extras.includes(e.k)).map((e) => e.short)
-  if (g.activity === 'none') return extra.length ? `No ski/board · ${extra.join(', ')}` : 'Not renting (not on the snow)'
+  if (g.activity === 'none') return extra.length ? `Sled/extras only · ${extra.join(', ')}` : 'Nothing (not renting)'
   const a = g.activity === 'ski' ? 'Ski' : 'Snowboard'
   const main = g.activity === 'ski' ? 'skis' : 'board'
   const prem = g.extras.includes('pgear')

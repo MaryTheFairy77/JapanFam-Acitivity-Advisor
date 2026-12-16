@@ -43,7 +43,6 @@ export function SnowGearCard({ me, members }: { me: Member; members: Member[] })
   )
 }
 
-const ACTS: [Activity, string, string][] = [['snowboard', '🏂', 'Snowboard'], ['ski', '⛷️', 'Ski'], ['none', '🛷', 'No ski/board'], ['undecided', '🤔', 'Not sure yet']]
 
 function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; members: Member[]; rows: SnowGear[]; onClose: () => void; onSaved: () => void }) {
   const [view, setView] = useState<'mine' | 'all'>('mine')
@@ -65,6 +64,9 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
   const set = <K extends keyof SnowGear>(k: K, v: SnowGear[K]) => { setG((p) => ({ ...p, [k]: v })); setMsg(null) }
   const toggleExtra = (k: string) => { setG((p) => ({ ...p, extras: p.extras.includes(k) ? p.extras.filter((x) => x !== k) : [...p.extras, k] })); setMsg(null) }
   const on = onSnow(g)
+  const hasSled = g.extras.includes('sled') || g.extras.includes('psled')
+  const sledOnly = g.activity === 'none' && hasSled
+  const nothing = g.activity === 'none' && !hasSled
   const sk = g.activity === 'ski' ? 'ski' : 'snowboard'
   const lens = (child ? SIZES.lengthChild : SIZES.lengthAdult)[sk]
   const wears = child ? SIZES.wearChild : SIZES.wearAdult
@@ -165,8 +167,14 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
             {!canEdit && <p className="rounded-xl bg-amber-50 p-3 text-sm">You can only change your own gear. Ask a grown-up to fill in for others.</p>}
 
             <div>
-              <p className="mb-2 text-sm font-medium text-stone-600">What are they doing on the snow?</p>
-              <div className="flex flex-wrap gap-2">{ACTS.map(([k, e, l]) => <Chip key={k} active={g.activity === k} onClick={() => set('activity', k)}>{e} {l}</Chip>)}</div>
+              <p className="mb-2 text-sm font-medium text-stone-600">What do they want to do on the snow?</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip active={g.activity === 'snowboard'} onClick={() => set('activity', 'snowboard')}>🏂 Snowboard</Chip>
+                <Chip active={g.activity === 'ski'} onClick={() => set('activity', 'ski')}>⛷️ Ski</Chip>
+                <Chip active={sledOnly} onClick={() => { setG((p) => ({ ...p, activity: 'none', extras: p.extras.includes('sled') || p.extras.includes('psled') ? p.extras : [...p.extras, 'sled'] })); setMsg(null) }}>🛷 Sled</Chip>
+                <Chip active={nothing} onClick={() => { setG((p) => ({ ...p, activity: 'none', extras: [] })); setMsg(null) }}>🙅 Nothing</Chip>
+                <Chip active={g.activity === 'undecided'} onClick={() => set('activity', 'undecided')}>🤔 Not sure yet</Chip>
+              </div>
             </div>
 
             {on && (
@@ -228,7 +236,7 @@ function SnowGearSheet({ me, members, rows, onClose, onSaved }: { me: Member; me
                 </label>
               </>
             )}
-            {g.activity !== 'undecided' && (
+            {g.activity !== 'undecided' && !nothing && (
               <>
                 <div>
                   <p className="mb-2 text-sm font-medium text-stone-600">Other rentals and things to buy</p>
